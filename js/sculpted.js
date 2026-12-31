@@ -1,0 +1,32 @@
+// 조각한 레이드 보스: 이어진 살 한 덩어리를 뼈로 움직인다. 비늘은 셰이더로 새긴다
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { U } from './world.js';
+import { toon } from './kali.js';
+const cache = {};
+export const loadSculpt = n => cache[n] ||= new Promise((ok, no) => new GLTFLoader().load('models/' + n + '.glb', g => { const s = g.scene.children[0].geometry, a = s.attributes, o = new THREE.BufferGeometry(), N = a._nn.count, nn = new Float32Array(N * 3); for (let i = 0; i < N; i++) { nn[i * 3] = a._nn.getX(i); nn[i * 3 + 1] = a._nn.getY(i); nn[i * 3 + 2] = a._nn.getZ(i); } o.setAttribute('position', a.position); o.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); o.setAttribute('skinIndex', a._jj); o.setAttribute('skinWeight', a._ww); o.setAttribute('cc', a._cc); o.setAttribute('sq', a._q); o.setAttribute('sk', a._k); o.setIndex(s.index); ok(cache[n].geo = o); }, null, e => { delete cache[n]; no(e); }));
+// 겹친 비늘: x 높이, y 그늘, z 끝의 빛
+export const SCALE = 'vec3 scl(vec2 p){float r=floor(p.y),f=p.y-r,u=fract(p.x+.5*mod(r,2.))-.5,w=fract(p.x+.5*mod(r+1.,2.))-.5;float t=.62*(1.-4.*w*w*(.55+.9*w*w));if(f<t){float v=f+1.-t+.62;return vec3(v*.62-w*w*1.3,1.,smoothstep(.34,.12,t-f)*smoothstep(0.,.07,t-f)*(1.-3.*w*w));}float d=f-t;return vec3((f-.0)*.62-u*u*1.3,smoothstep(-.08,.42,d),0.);}\n';
+const SKIN = `float hs(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1)),f.x),f.y),f.z);}
+`;
+export function sculptMat(o = {}, hook) {
+  const m = toon(o), u = m.u = { hurt: { value: 0 }, rage: { value: 0 }, eye: { value: 1 } };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { time: U.time });
+    s.vertexShader = 'attribute vec4 cc,sq,sk;varying vec4 vq,vk;varying vec3 vc;uniform float time;\n' + s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvq=sq;vk=sk;vc=cc.rgb*cc.rgb;if(sk.z>0.){float h=sq.z*1.1+sq.w;transformed+=vec3(sin(time*1.5-h)+.4*sin(time*2.7-h*1.7),cos(time*1.2-h)*.7,sin(time*1.1-h*.8)*.6)*sk.z*.5;}');
+    hook?.(s); s.fragmentShader = 'varying vec4 vq,vk;varying vec3 vc;uniform float time,hurt,rage,eye;vec3 GL;\n' + SCALE + SKIN + s.fragmentShader.replace('#include <color_fragment>', `vec3 col=vc;GL=vec3(0.);float bmp=0.,fade=1.;
+      if(vk.w<1.02){float an=atan(vq.x,vq.y)/6.28318;vec2 p=vec2(an*vq.w,-vq.z*13.);vec2 fw=fwidth(vec2(vq.w*.16*length(fwidth(vq.xy)),p.y));fade=smoothstep(.75,.2,max(fw.x,fw.y));vec3 c=scl(p);float be=smoothstep(.4,.6,vk.y),st=vk.x*(1.-be);float pl=fract(-vq.z*6.5);float ph=pl*.9-smoothstep(.86,1.,pl)*.9;bmp=(c.x*.42*st*fade+ph*be*.9)*.05;
+        col*=mix(1.,mix(.5,1.12,c.y)*(1.+.5*c.z),st*(.35+.65*fade));col+=vec3(.05,.22,.2)*c.z*st*fade;col*=mix(1.,.55+.5*smoothstep(0.,.22,pl),be);}
+      else if(vk.w<2.5){float a=atan(vq.y,vq.x);float q=a*6.+vq.w*3.+sin(vq.z*1.3+vq.w)*.8;fade=smoothstep(1.6,.5,fwidth(q));bmp=sin(q)*.007;col*=1.+.13*sin(q+1.)*fade;}
+      else if(vk.w<3.5){float a=vq.x,b=vq.y,r=length(vec2(vq.z,vq.w*1.05));float sl=.2*sqrt(max(0.,1.-vq.w*vq.w*.9));vec3 ir=mix(vec3(1.,.86,.25),vec3(1.,.3,.02),smoothstep(.25,.95,r));ir=mix(ir,mix(vec3(.95,1.,.45),vec3(.2,.85,.08),smoothstep(.2,.95,r)),vk.x);ir*=.75+.35*sin(atan(vq.w,vq.z)*22.);ir=mix(ir,vec3(1.,.12,.05),rage*.6);col=mix(ir,vec3(.10,.015,.02),smoothstep(.88,1.,r));col=mix(col,vec3(.01,0.,.01),smoothstep(sl+.05,sl,abs(vq.z)));float ed=min(min(b*1.15,(1.-b)*.8),min(a,1.-a)*2.);col*=smoothstep(.03,.16,ed)*(1.-.6*smoothstep(.55,.95,b));GL=col*1.7*eye*smoothstep(1.05,.8,r);col+=vec3(1.)*smoothstep(.13,.07,length(vec2(vq.z-.38,vq.w-.32)));}
+      else if(vk.w<4.5){GL=vc*(.7+.3*sin(time*2.6));}
+      else if(vk.w<5.5){vec3 q=vq.xyz;float a=vn(q*16.),b=vn(q*41.);fade=smoothstep(.9,.25,length(fwidth(q))*30.);bmp=(a*.006+b*.002*fade)*vk.x;col*=.72+.5*a+.16*(b-.5);col=mix(col,col*vec3(1.35,1.1,1.45)+.02,smoothstep(.62,.8,a));
+        vec3 g=q*8.5,c=floor(g);vec3 o=vec3(hs(c),hs(c+7.3),hs(c+13.1))*.36+.32;float r=length(g-c-o),z=.17+.13*hs(c+3.7),on=step(.45,hs(c+21.))*vk.y;float rg=smoothstep(.055,.0,abs(r-z)),dt=smoothstep(z*.45,z*.2,r);col*=1.-.55*on*smoothstep(z+.02,z-.05,r);GL=vec3(.25,.95,1.)*(rg*.95+dt*.6)*on*(.55+.45*sin(time*1.7+q.y*5.+hs(c)*4.));GL=mix(GL,GL.xyz*vec3(4.,.35,.5),rage*.8);}
+      else {vec3 q=vq.xyz;float a=vn(q*15.),b=vn(q*vec3(44.,14.,44.));fade=smoothstep(.9,.25,length(fwidth(q))*30.);bmp=(a*.007+b*.0045*fade)*vk.x;col*=.74+.34*a+.24*(b-.5);GL=vec3(.45,1.,.18)*vk.y*(.75+.35*sin(time*1.6+q.x*5.+q.y*3.))*(.7+.5*a);GL=mix(GL,GL.yxz*vec3(1.4,.5,1.),rage*.8);}
+      diffuseColor.rgb*=col*(1.+rage*vec3(.18,-.06,-.04));`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if(vk.w<2.5||vk.w>4.5){vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),R1=cross(dy,normal),R2=cross(normal,dx);float de=dot(dx,R1);vec3 g=sign(de)*(dFdx(bmp)*R1+dFdy(bmp)*R2)*5.9;vec3 nb=normalize(abs(de)*normal-g*faceDirection);normal=mix(normal,nb,fade);}`).replace('#include <opaque_fragment>', `float fr=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.);outgoingLight+=mix(vec3(.12,.55,.6),vec3(.5,.35,.95),step(4.5,vk.w)*step(vk.w,5.5))*mix(vec3(1.),vec3(2.2,.28,.62),step(5.5,vk.w))*fr*(vk.w<2.5||vk.w>4.5?.75:.2);if(vk.w>.6&&vk.w<1.4){vec3 hv=normalize(normalize(vViewPosition)+vec3(-.3,.8,.5));outgoingLight+=vec3(1.,.9,.65)*pow(max(dot(normalize(normal),hv),0.),28.)*.55;}if(vk.w>4.6&&vk.w<5.5){vec3 hv=normalize(normalize(vViewPosition)+vec3(-.3,.8,.5));outgoingLight+=vec3(.75,.85,1.)*pow(max(dot(normalize(mix(normalize(vNormal)*faceDirection,normal,.25)),hv),0.),30.)*.32;}outgoingLight+=GL+hurt*.55;
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'sculpt' + (hook ? 'h' : ''); return m;
+}
+// 뼈 이름과 자리를 받아 몸에 붙인다
+export function attach(o, n, bones) { const g = cache[n]?.geo; if (!g || o.sculpt) return !!o.sculpt; const m = new THREE.SkinnedMesh(g, sculptMat()), I = bones.map(([, p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; o.body.add(m); m.bind(new THREE.Skeleton(bones.map(([k]) => o.J[k]), I), new THREE.Matrix4()); o.sculpt = m; return true; }

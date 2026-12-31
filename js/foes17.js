@@ -1,0 +1,24 @@
+// 해룡황 티아마르: 봉인의 쇠사슬에 묶인 채 심연에서 상반신을 일으킨 옥빛 용. 진주빛 갈기, 금빛 뿔, 두 앞발로 바닥 끝을 움켜쥔다
+import * as THREE from 'three';
+import { raidHook } from './foes7.js';
+import { attach, loadSculpt } from './sculpted.js';
+const sin = Math.sin, cos = Math.cos, PI = Math.PI, RM = ['breath', 'claw', 'geyser', 'stomp', 'volley', 'far', 'bubble', 'whirls', 'song', 'summon', 'ult'];
+export const KIND17 = {
+  tiamar: { hp: 9600, lv: 47, s: 5.9, hh: 6.5, r: 3.8, see: 80, sp: 0, pow: 1.2, c: '#5ae0d0', h: 1.9, boss: 1, raid: 1, reach: 80, tw: { breath: 1.1, claw: .6, geyser: 1, stomp: .8, volley: .9, far: 1.1, bubble: .8, whirls: 1, song: 1.2, summon: .9, ult: 13 }, cdt: 1.75, pick: (o, x) => raidHook.pick(o, x), onwind: (o, C) => raidHook.wind(o, C), act: Object.fromEntries(RM.map(m => [m, (o, C, x) => raidHook.act(m, o, C, x)])) }
+};
+// 뼈: 이름, 조각할 때의 자리, 부모
+const BONES = [['body', [0, 0, 0]], ['n1', [0, .5, 0], 'body'], ['n2', [0, .96, -.13], 'n1'], ['n3', [0, 1.36, -.26], 'n2'], ['head', [0, 1.93, .02], 'n3'], ['jaw', [0, 1.84, .03], 'head'], ['aL', [.44, .36, .04], 'body'], ['aL2', [1.05, .06, .05], 'aL'], ['aL3', [1.03, -.09, .84], 'aL2'], ['aR', [-.44, .36, .04], 'body'], ['aR2', [-1.05, .06, .05], 'aR'], ['aR3', [-1.03, -.09, .84], 'aR2'], ['wL', [.16, 2.02, .95], 'head'], ['wR', [-.16, 2.02, .95], 'head']];
+export const preTiamar = () => loadSculpt('tiamar').catch(() => {});
+export function build17(k, v, { part, add, S }) { preTiamar(); const at = Object.fromEntries(BONES.map(b => [b[0], b[1]])); for (const [n, p, q] of BONES) { const r = q ? at[q] : [0, 0, 0]; part(n, p[0] - r[0], p[1] - r[1], p[2] - r[2], q); add(n, S(.001, 3, 2), '#1c7f86', [0, 0, 0]); } }
+export function pose17(o, dt, H, act, w, m, sk) {
+  if (!o.sculpt && (o.lt = (o.lt || 0) - dt) < 0) { o.lt = 1; preTiamar(); } if (!o.sculpt && attach(o, 'tiamar', BONES)) for (const l of [...o.lines, ...o.solid]) l.removeFromParent(); const J = o.J, M = o.mode, T = performance.now() * .001, dk = (n, s) => o[n] = Math.max(0, (o[n] || 0) - dt / s), W = o.st === 'wind'; dk('cw', .8); dk('pound', .7); dk('sing', 1); dk('spit', 1); dk('howl', 1); dk('bound', 1);
+  const bd = o.bk = (o.bk || 0) + ((o.bound > 0 ? 1 : 0) - (o.bk || 0)) * Math.min(1, dt * 4), ult = W && M === 'ult' ? Math.min(1, (o.tw - o.t) * .8) : 0, sing = o.sg = (o.sg || 0) + ((o.sing > 0 || W && M === 'song' ? 1 : 0) - (o.sg || 0)) * Math.min(1, dt * 3), br = o.br = (o.br || 0) + ((o.spit > 0 ? 1 : W && M === 'breath' ? .4 : 0) - (o.br || 0)) * Math.min(1, dt * 7), roar = Math.max(o.howl > 0 ? 1 : 0, ult, W && M === 'far' ? act : 0), back = W && /breath|volley|bubble/.test(M) ? act : 0;
+  if (o.bA != null && o.spit > 0) { let q = o.bA - o.yaw; q = Math.atan2(sin(q), cos(q)); o.hy = (o.hy || 0) + (q - (o.hy || 0)) * Math.min(1, dt * 10); } else o.hy = (o.hy || 0) * Math.max(0, 1 - dt * 4);
+  const sw = sin(T * .8), S2 = sin(T * .63 + 1), hy = o.hy * (1 - bd);
+  J.body.position.y = .35 + sin(T * 1.1) * .03 - bd * .3 + ult * .22 - sk * .03; J.body.rotation.set(- back * .14 + br * .12 + bd * .3 - ult * .1, sw * .05 + hy * .25, S2 * .03);
+  const cv = sing * sin(T * 2) * .16; J.n1.rotation.set(- back * .22 + br * .3 - roar * .14 + bd * .5 + sin(T * 1.1) * .025, sw * .1 + hy * .25, S2 * .06 + cv); J.n2.rotation.set(- back * .16 + br * .3 - roar * .12 + bd * .42 + sin(T * 1.1 - .7) * .035, S2 * .1 + hy * .25, sw * .06 - cv); J.n3.rotation.set(- back * .1 + br * .12 - roar * .45 + bd * .1 - sing * .25, hy * .15, -S2 * .05 + cv);
+  J.head.rotation.set((o.look || .3) * (1 - roar) * (1 - bd) * (1 - br) + back * .3 - br * .28 - roar * .3 - bd * .35 - sing * .2 + sin(T * 1.1 - 1.4) * .04 + sk * .05, hy * .15 + S2 * .08, -sw * .05 + cv); J.jaw.rotation.x = .1 + Math.abs(sin(T * .9)) * .05 + br * .6 + roar * .75 + sing * (.18 + .1 * sin(T * 4)) + back * .2 + bd * .22 + (roar > .5 ? sin(T * 34) * .03 : 0);
+  for (const s of [-1, 1]) { const n = s > 0 ? 'L' : 'R', c = o.cw > 0 && o.cs === s ? 1 - o.cw : 0, up = c ? (c < .42 ? sin(c / .42 * PI / 2) : Math.max(0, 1 - (c - .42) * 7)) : 0, dn = c >= .42 ? Math.max(0, 1 - (c - .5) * 1.6) : 0, wd = W && M === 'claw' && o.cs === s ? act * .7 : 0, pd = Math.max(o.pound > 0 ? (o.pound > .55 ? 1 - (1 - o.pound) * 2.2 : 0) : 0, W && M === 'stomp' ? act : 0), u = Math.max(up, wd, pd, ult * (.55 + .06 * sin(T * 7 + s)));
+    J['w' + n].rotation.set(sin(T * 1.3 + s) * .12, sin(T * 1.05 + s * 2) * .16, s * (sin(T * 1.6) * .12 + roar * .5)); J['a' + n].rotation.set(-u * 1.35 - dn * .2 + bd * .05 + sin(T * 1.1 + s) * .015, -s * dn * .4, s * (u * .75 - bd * .04)); J['a' + n + '2'].rotation.set(-u * 1.0 + dn * .12, 0, 0); J['a' + n + '3'].rotation.set(u * .45 + dn * .1, 0, 0); }
+  if (o.sculpt) { const u = o.sculpt.material.u; u.hurt.value = o.flash > 0 ? o.flash * .5 : 0; u.rage.value += ((o.hp < o.max * .35 ? .8 + .2 * sin(T * 5) : ult * .7) - u.rage.value) * Math.min(1, dt * 3); u.eye.value = bd > .5 ? .25 : 1 + ult * .8; }
+}
